@@ -24,6 +24,15 @@
       <PackageReference Include="System.Text.Json" />
     </ItemGroup>
 
+    <!-- Awazira.Pdf ships for net10.0 only, so AwaziraPdfLoader exists only in that target. -->
+    <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+      <PackageReference Include="Awazira.Pdf" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(TargetFramework)' != 'net10.0'">
+      <Compile Remove="AwaziraPdfSource.cs" />
+    </ItemGroup>
+
     <ItemGroup>
       <ProjectReference Include="..\..\Abstractions\src\LangChain.DocumentLoaders.Abstractions.csproj" />
     </ItemGroup>
