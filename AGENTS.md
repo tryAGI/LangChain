@@ -24,8 +24,8 @@ dotnet test src/Splitters/Abstractions/test/LangChain.Splitters.Abstractions.Tes
 # Run a specific test
 dotnet test src/Meta/test/LangChain.IntegrationTests.csproj --filter "FullyQualifiedName~WikiTests"
 
-# Validate trimming/NativeAOT compatibility
-dotnet build src/Helpers/TrimmingHelper/TrimmingHelper.csproj
+# Validate trimming/NativeAOT compatibility (requires: dotnet tool install -g autosdk.cli --prerelease)
+autosdk trim src/libs/*//*.csproj
 ```
 
 Integration tests require API keys via environment variables (e.g., `OPENAI_API_KEY`). Tests skip (not fail) if keys are unset.
@@ -87,14 +87,17 @@ examples/                      # Sample projects (OpenAI, Azure, Memory, Serve, 
 ### Dependencies
 
 LangChain.Core depends on:
-- `LangChain.Providers.Abstractions` (NuGet) — provider interfaces (IChatModel, IEmbeddingModel)
-- `LangChain.Databases.Abstractions` (NuGet) — database interfaces (IVectorDatabase, IVectorCollection)
+- `LangChain.Databases.Abstractions` (NuGet) — message history (BaseChatMessageHistory, ChatMessageHistory)
+- `Microsoft.Extensions.AI` (NuGet) — MEAI interfaces (IChatClient, IEmbeddingGenerator, ISpeechToTextClient, ChatMessage, ChatRole)
+- `Microsoft.Extensions.VectorData.Abstractions` (NuGet) — MEVA vector store abstractions (`VectorStore`, `VectorStoreCollection<TKey, TRecord>`)
 - `LangChain.DocumentLoaders.Abstractions` (project reference)
 - `LangChain.Splitters.Abstractions` (project reference)
+- Non-MEAI provider interfaces (ITextToSpeechModel, ITextToImageModel, IImageToTextModel) are defined locally in `src/Core/src/Providers/`
 
 The meta-package additionally references:
-- `LangChain.Providers.OpenAI`, `LangChain.Providers.Anthropic`, `LangChain.Providers.Google`, `LangChain.Providers.Ollama`, `LangChain.Providers.Azure`, `LangChain.Providers.DeepSeek`, `LangChain.Providers.HuggingFace`
-- `LangChain.Databases.InMemory`
+- `tryAGI.OpenAI`, `tryAGI.Anthropic`, `Ollama` — SDK packages implementing MEAI interfaces natively
+- `Google_Gemini` — conditional on net10.0 (only TFM it supports)
+- `Microsoft.SemanticKernel.Connectors.InMemory` — in-memory MEVA vector store
 
 ### Key Patterns
 
@@ -102,33 +105,42 @@ The meta-package additionally references:
 ```csharp
 var chain =
     Set("question text")
-    | RetrieveSimilarDocuments(vectorCollection, embeddingModel, amount: 5)
+    | RetrieveSimilarDocuments(vectorCollection, embeddingGenerator, amount: 5)
     | CombineDocuments(outputKey: "context")
     | Template(promptTemplate)
-    | LLM(llm);
+    | LLM(chatClient);
 var result = await chain.RunAsync("text");
 ```
 
-**Provider/Model Pattern** — providers authenticate, models execute:
+**MEAI Provider Pattern** — use tryAGI SDKs directly with MEAI interfaces:
 ```csharp
-var provider = new OpenAiProvider(apiKey);
-var llm = new OpenAiLatestFastChatModel(provider);
-var embeddingModel = new TextEmbeddingV3SmallModel(provider);
+var openAiClient = new OpenAIClient(apiKey);
+IChatClient chatClient = openAiClient.GetChatClient("gpt-4o-mini").AsIChatClient();
+IEmbeddingGenerator<string, Embedding<float>> embeddingGenerator = openAiClient.GetEmbeddingClient("text-embedding-3-small").AsIEmbeddingGenerator();
 ```
 
-**RAG Pattern** — load documents, create embeddings, query with similarity search:
+**RAG Pattern** — load documents, create embeddings, query with similarity search (using MEVA):
 ```csharp
-var vectorCollection = await vectorDatabase.AddDocumentsFromAsync<PdfPigPdfLoader>(
-    embeddingModel, dimensions: 1536, dataSource: DataSource.FromUrl(url));
-var similarDocuments = await vectorCollection.GetSimilarDocuments(embeddingModel, question);
+// Option 1: Convenience method — creates collection + loads documents in one call
+var vectorStore = new InMemoryVectorStore();
+var vectorCollection = await vectorStore.AddDocumentsFromAsync<PdfPigPdfLoader>(
+    embeddingGenerator, dimensions: 1536, dataSource: DataSource.FromUrl(url));
+var similarDocuments = await vectorCollection.GetSimilarDocuments(embeddingGenerator, question);
+
+// Option 2: Manual — create collection, add documents, then search
+var store = new InMemoryVectorStore();
+var collection = store.GetCollection<string, LangChainDocumentRecord>("my-collection");
+await collection.EnsureCollectionExistsAsync();
+await collection.AddDocumentsAsync(embeddingGenerator, documents);
+var results = await collection.GetSimilarDocuments(embeddingGenerator, question, amount: 5);
 ```
 
 ## Key Conventions
 
-- **Target frameworks:** `net4.6.2`, `netstandard2.0`, `net8.0`, `net9.0`
+- **Target frameworks:** `net4.6.2`, `netstandard2.0`, `net8.0`, `net9.0`, `net10.0`
 - **Language:** C# preview, nullable reference types enabled, implicit usings
 - **Strong naming:** All assemblies signed with `src/key.snk`
 - **Versioning:** MinVer with `v` tag prefix
-- **Testing:** MSTest framework
+- **Testing:** NUnit framework with AwesomeAssertions
 - **Central package management:** `src/Directory.Packages.props`
 - Cross-project dependencies between LangChain ecosystem repos are via NuGet packages, not project references
