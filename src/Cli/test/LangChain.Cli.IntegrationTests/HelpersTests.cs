@@ -32,4 +32,11 @@ public class HelpersTests
         Helpers.GetEndpoint(Provider.CheaperInference).Should().Be(new Uri("https://api.cheaperinference.com/v1"));
         Helpers.GetApiKeyEnvironmentVariable(Provider.CheaperInference).Should().Be("CHEAPER_INFERENCE_API_KEY");
     }
+
+    [Test]
+    public void MartLlm_UsesExpectedEndpointAndApiKeyEnvironmentVariable()
+    {
+        Helpers.GetEndpoint(Provider.MartLlm).Should().Be(new Uri("https://api.martllm.com/v1"));
+        Helpers.GetApiKeyEnvironmentVariable(Provider.MartLlm).Should().Be("MARTLLM_API_KEY");
+    }
 }

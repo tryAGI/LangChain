@@ -111,6 +111,7 @@ internal static class Helpers
         Provider.ApiRoute => new Uri("https://global.api-route.com/v1"),
         Provider.Opper => new Uri("https://api.opper.ai/v3/compat"),
         Provider.CheaperInference => new Uri("https://api.cheaperinference.com/v1"),
+        Provider.MartLlm => new Uri("https://api.martllm.com/v1"),
         _ => null,
     };
 
@@ -122,6 +123,7 @@ internal static class Helpers
         Provider.ApiRoute => "API_ROUTE_API_KEY",
         Provider.Opper => "OPPER_API_KEY",
         Provider.CheaperInference => "CHEAPER_INFERENCE_API_KEY",
+        Provider.MartLlm => "MARTLLM_API_KEY",
         _ => throw new NotImplementedException(),
     };
 }
