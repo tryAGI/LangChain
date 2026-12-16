@@ -32,4 +32,11 @@ public class HelpersTests
         Helpers.GetEndpoint(Provider.CheaperInference).Should().Be(new Uri("https://api.cheaperinference.com/v1"));
         Helpers.GetApiKeyEnvironmentVariable(Provider.CheaperInference).Should().Be("CHEAPER_INFERENCE_API_KEY");
     }
+
+    [Test]
+    public void Fluence_UsesExpectedEndpointAndApiKeyEnvironmentVariable()
+    {
+        Helpers.GetEndpoint(Provider.Fluence).Should().Be(new Uri("https://api.fluence.cloud/v1"));
+        Helpers.GetApiKeyEnvironmentVariable(Provider.Fluence).Should().Be("FLUENCE_API_KEY");
+    }
 }
