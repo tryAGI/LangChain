@@ -127,7 +127,7 @@ public class ReduceDocumentsChain : BaseCombineDocumentsChain
                 }
 
                 newResultDocList.Add(subResultDocs.Take(subResultDocs.Count - 1).ToList());
-                subResultDocs = subResultDocs.Skip(1).ToList();
+                subResultDocs = new List<Document> { doc };
             }
         }
 

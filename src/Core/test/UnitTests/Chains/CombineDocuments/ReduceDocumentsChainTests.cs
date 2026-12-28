@@ -68,6 +68,39 @@ public class ReduceDocumentsChainTests
         AssertLlmChainPredictCalledWithContent(combineLlmChain, "content", "first collapsed\n\nsecond collapsed");
     }
 
+    [TestCase(new[] { "aaaa", "bbbb", "cccc", "dddd" }, new[] { "aaaa\n\nbbbb", "cccc\n\ndddd" })]
+    [TestCase(new[] { "aaaa", "bbbb", "cccccccc" }, new[] { "aaaa\n\nbbbb", "cccccccc" })]
+    [TestCase(new[] { "aaaa", "bbbb", "cccc" }, new[] { "aaaa\n\nbbbb", "cccc" })]
+    public async Task EachDocumentIsCollapsedOnce(string[] contents, string[] expectedBatches)
+    {
+        var batches = new List<string>();
+        var combineLlmChain = CreateFakeLlmChain(
+            _ => "summarized",
+            PromptTemplate.FromTemplate("{content}"));
+        var collapseLlmChain = CreateFakeLlmChain(
+            values =>
+            {
+                batches.Add(values.Value["content"].ToString() ?? "");
+                return "x";
+            },
+            PromptTemplate.FromTemplate("{content}"));
+
+        // Token count is the text length, so two short documents and a separator fit exactly.
+        var chain = new ReduceDocumentsChain(new ReduceDocumentsChainInput
+        {
+            CombineDocumentsChain = new StuffDocumentsChain(new StuffDocumentsChainInput(combineLlmChain.Object)),
+            CollapseDocumentsChain = new StuffDocumentsChain(new StuffDocumentsChainInput(collapseLlmChain.Object)),
+            TokenMax = 10,
+        });
+
+        var result = await chain.CombineDocsAsync(
+            contents.Select(x => new Document(x)).ToArray(),
+            new Dictionary<string, object>());
+
+        result.Output.Should().Be("summarized");
+        batches.Should().Equal(expectedBatches);
+    }
+
     private void AssertLlmChainPredictCalledWithContent(Mock<ILlmChain> mock, string valueKey, string content)
     {
         mock
