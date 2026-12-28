@@ -1,4 +1,3 @@
-using System.Globalization;
 using LangChain.Abstractions.Chains.Base;
 using LangChain.Abstractions.Schema;
 using LangChain.Chains.HelperChains;
@@ -46,7 +45,7 @@ Thought:{history}";
 
     private StackChain? _chain;
     private bool _useCache;
-    Dictionary<string, AgentTool> _tools = new();
+    Dictionary<string, AgentTool> _tools = new(StringComparer.OrdinalIgnoreCase);
     private readonly IChatClient _chatClient;
     private readonly string _reActPrompt;
     private readonly int _maxActions;
@@ -142,8 +141,9 @@ Thought:{history}";
             if (res.Value[ReActAnswer] is AgentAction)
             {
                 var action = (AgentAction)res.Value[ReActAnswer];
-                var tool = _tools[action.Action.ToLower(CultureInfo.InvariantCulture)];
-                var toolRes = await tool.ToolTask(action.ActionInput, cancellationToken).ConfigureAwait(false);
+                var toolRes = _tools.TryGetValue(action.Action, out var tool)
+                    ? await tool.ToolTask(action.ActionInput, cancellationToken).ConfigureAwait(false)
+                    : "You don't have this tool";
                 await _conversationBufferMemory.ChatHistory.AddMessage(new ChatMessage(ChatRole.System, "Observation: " + toolRes))
                     .ConfigureAwait(false);
                 await _conversationBufferMemory.ChatHistory.AddMessage(new ChatMessage(ChatRole.System, "Thought:"))
